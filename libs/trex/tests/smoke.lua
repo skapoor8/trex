@@ -4,7 +4,7 @@ local spec = require("spec_helper")
 local describe, before_each, it = spec.describe, spec.before_each, spec.it
 
 local Path = require("trex.utils.path")
-local WorktreeModel = require("trex.models.worktree")
+local Git = require("trex.utils.git")
 local Switchers = require("trex.ui.switchers")
 local NavigationService = require("trex.services.navigation_service")
 local trex = require("trex")
@@ -14,18 +14,18 @@ describe("When normalizing worktree paths and branch slugs", function()
 
   it("Sanitizes slashes, spaces, and punctuation into safe directory names", function()
     -- Arrange / Act / Assert
-    assert(WorktreeModel.sanitize_branch("feature/herdr-basics") == "feature-herdr-basics")
-    assert(WorktreeModel.sanitize_branch("  fix/foo bar!! ") == "fix-foo-bar")
+    assert(Git.sanitize_branch("feature/herdr-basics") == "feature-herdr-basics")
+    assert(Git.sanitize_branch("  fix/foo bar!! ") == "fix-foo-bar")
   end)
 
-  it("Falls back to default_root when worktree_root is blank", function()
+  it("Falls back to default_worktree_root when worktree_root is blank", function()
     -- Arrange / Act
-    local explicit = WorktreeModel.worktree_path("/tmp/wt/", "trex", "feature/herdr-basics")
-    local blank = WorktreeModel.worktree_path("   ", "trex", "feature/herdr-basics")
+    local explicit = Git.worktree_path("/tmp/wt/", "trex", "feature/herdr-basics")
+    local blank = Git.worktree_path("   ", "trex", "feature/herdr-basics")
 
     -- Assert
     assert(explicit == "/tmp/wt/trex/feature-herdr-basics")
-    assert(blank == WorktreeModel.default_root() .. "/trex/feature-herdr-basics")
+    assert(blank == Git.default_worktree_root() .. "/trex/feature-herdr-basics")
   end)
 
   it("Matches only paths strictly inside the configured root boundary", function()

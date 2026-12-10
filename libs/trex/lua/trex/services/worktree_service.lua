@@ -1,6 +1,5 @@
 local Path = require("trex.utils.path")
 local Git = require("trex.utils.git")
-local WorktreeModel = require("trex.models.worktree")
 
 local M = {}
 
@@ -28,8 +27,8 @@ function M.focused_cwd(ctx)
 end
 
 function M.add(repo, branch, base, worktree_root)
-  local root = Path.expand_home(Path.nonempty(worktree_root) or WorktreeModel.default_root())
-  local target_path = WorktreeModel.worktree_path(root, repo.name, branch)
+  local root = Path.expand_home(Path.nonempty(worktree_root) or Git.default_worktree_root())
+  local target_path = Git.worktree_path(root, repo.name, branch)
   local parent_dir = string.gsub(root, "/+$", "") .. "/" .. repo.name
 
   local mk_res, mk_err = Git.exec({ "mkdir", "-p", parent_dir })
@@ -64,7 +63,7 @@ function M.inspect(cwd, worktree_root)
 
   local is_linked = git_dir ~= common_dir
   local dirty = Git.dirty_count(repo.toplevel)
-  local root_base = Path.nonempty(worktree_root) or WorktreeModel.default_root()
+  local root_base = Path.nonempty(worktree_root) or Git.default_worktree_root()
 
   return {
     root = repo.toplevel,
