@@ -44,7 +44,9 @@ function M.build_entries(config)
   add(keys.prev_tab, "Previous Tab", "client.tab.previous", "globe")
 
   -- Groups
-  add(keys.switch_group, "Switch Group...", "session.switch", "folder")
+  add(keys.switch_group, "Switch Group...", "trex_switch_group", "folder")
+  add(keys.prev_group, "Previous Group", "session.previous", "folder")
+  add(keys.next_group, "Next Group", "session.next", "folder")
   add(keys.rename_group, "Rename Group", "session.rename", "folder")
 
   -- Worktrees

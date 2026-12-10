@@ -95,12 +95,22 @@ assert(
   "expected , rename tab binding"
 )
 assert(
-  registered_bindings["leader/s"].action == "session.switch",
+  registered_bindings["leader/s"].action == "trex_switch_group",
   "expected s switch group binding"
 )
 assert(
+  registered_bindings["leader/["].action == "session.previous",
+  "expected [ previous group binding"
+)
+assert(registered_bindings["leader/]"].action == "session.next", "expected ] next group binding")
+assert(
   registered_bindings["leader/shift+4"].action == "session.rename",
   "expected shift+4 rename group binding"
+)
+assert(
+  registered_bindings["alt+cmd+1"].action == "trex_switch_group"
+    and registered_bindings["alt+cmd+1"].args.index == 1,
+  "expected alt+cmd+1 group jump binding"
 )
 assert(
   registered_bindings["shift+cmd+["].action == "client.tab.previous",
@@ -158,5 +168,52 @@ assert(
 )
 assert(trex.worktree.is_under_root("/tmp/wt/repo/branch", "/tmp/wt") == true)
 assert(trex.worktree.is_under_root("/tmp/wt-other/repo/branch", "/tmp/wt") == false)
+
+-- Given active tab/group is not first, pickers rotate items so active is highlighted first
+local last_pick = nil
+_G.rex.ui = {
+  pick = function(spec)
+    last_pick = spec
+    return spec.items[1].id
+  end,
+}
+_G.rex.session = {
+  view = function()
+    return {
+      session_id = "s-1",
+      active_window_id = "w-2",
+      windows = {
+        { window_id = "w-1", label = "one" },
+        { window_id = "w-2", label = "two" },
+        { window_id = "w-3", label = "three" },
+      },
+    }
+  end,
+}
+_G.rex.call = function(method)
+  if method == "session.list" then
+    return {
+      sessions = {
+        { session_id = "s-1", label = "alpha" },
+        { session_id = "s-2", label = "beta" },
+        { session_id = "s-3", label = "gamma" },
+      },
+    }
+  end
+  return nil
+end
+
+local tab_pick_res = registered_actions.trex_switch_tab.run({}, {})
+assert(last_pick.items[1].id == "w-2" and last_pick.items[1].title == "2: two")
+assert(last_pick.items[2].id == "w-3" and last_pick.items[3].id == "w-1")
+assert(tab_pick_res.window_id == "w-2")
+
+local grp_pick_res = registered_actions.trex_switch_group.run({ session_id = "s-3" }, {})
+assert(last_pick.items[1].id == "s-3" and last_pick.items[1].title == "3: gamma")
+assert(last_pick.items[2].id == "s-1" and last_pick.items[3].id == "s-2")
+assert(grp_pick_res.session_id == "s-3")
+
+local grp_idx_res = registered_actions.trex_switch_group.run({}, { index = 2 })
+assert(grp_idx_res.session_id == "s-2")
 
 print("smoke ok")

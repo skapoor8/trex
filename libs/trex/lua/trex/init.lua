@@ -20,6 +20,8 @@ M.defaults = {
     close_tab = "shift+x",
     rename_tab = ",",
     switch_group = "s",
+    prev_group = "[",
+    next_group = "]",
     rename_group = "shift+4",
     new_worktree = "w",
     shortcuts = "shift+/",
@@ -64,6 +66,20 @@ local function merge_opts(opts)
   end
 
   return config
+end
+
+local function rotate_to_active(items, active_idx)
+  if not active_idx or active_idx <= 1 or active_idx > #items then
+    return items
+  end
+  local rotated = {}
+  for i = active_idx, #items do
+    table.insert(rotated, items[i])
+  end
+  for i = 1, active_idx - 1 do
+    table.insert(rotated, items[i])
+  end
+  return rotated
 end
 
 local function bind_mode(mode_name, key, action, args)
@@ -167,19 +183,24 @@ function M.setup(opts)
           return nil
         end
         local items = {}
+        local active_idx = nil
         for i, win in ipairs(view.windows) do
           local label = (win.label and win.label ~= "" and win.label) or ("Tab " .. tostring(i))
+          local is_active = win.window_id == view.active_window_id
+          if is_active then
+            active_idx = i
+          end
           table.insert(items, {
             id = win.window_id,
             title = tostring(i) .. ": " .. label,
-            detail = (win.window_id == view.active_window_id) and "active" or nil,
+            detail = is_active and "active" or nil,
             icon = "terminal",
           })
         end
         chosen = rex.ui.pick({
           title = "Switch Tab",
           placeholder = "Filter tabs",
-          items = items,
+          items = rotate_to_active(items, active_idx),
         })
       end
 
@@ -194,6 +215,79 @@ function M.setup(opts)
         })
       end
       return { session_id = view.session_id, window_id = chosen }
+    end,
+  })
+
+  rex.action({
+    name = "trex_switch_group",
+    title = "Switch Group...",
+    description = "Fuzzy-switch or jump by index to a tab group (session)",
+    category = "Session",
+    keywords = "trex group session switch jump",
+    args = {
+      session_id = "string?",
+      index = "integer?",
+    },
+    run = function(ctx, args)
+      if type(rex.call) ~= "function" then
+        return nil
+      end
+      local list, err = rex.call("session.list")
+      if err ~= nil then
+        error(err, 0)
+      end
+      local sessions = type(list) == "table" and list.sessions or nil
+      if type(sessions) ~= "table" or #sessions == 0 then
+        return nil
+      end
+
+      args = type(args) == "table" and args or {}
+      local chosen = args.session_id
+      if not chosen and type(args.index) == "number" then
+        local target = sessions[args.index]
+        if target then
+          chosen = target.session_id
+        else
+          return nil
+        end
+      end
+
+      if not chosen then
+        if type(rex.ui) ~= "table" or type(rex.ui.pick) ~= "function" then
+          return nil
+        end
+        local active_session_id = type(ctx) == "table" and ctx.session_id or nil
+        local items = {}
+        local active_idx = nil
+        for i, sess in ipairs(sessions) do
+          local label = (sess.label and sess.label ~= "" and sess.label)
+            or ("Group " .. tostring(i))
+          local is_active = active_session_id ~= nil and sess.session_id == active_session_id
+          if is_active then
+            active_idx = i
+          end
+          table.insert(items, {
+            id = sess.session_id,
+            title = tostring(i) .. ": " .. label,
+            detail = is_active and "active" or nil,
+            icon = "folder",
+          })
+        end
+        chosen = rex.ui.pick({
+          title = "Switch Group",
+          placeholder = "Filter groups",
+          items = rotate_to_active(items, active_idx),
+        })
+      end
+
+      if not chosen then
+        return nil
+      end
+
+      if type(rex.client) == "table" and type(rex.client.queue) == "function" then
+        rex.client.queue("session.select", { session_id = chosen })
+      end
+      return { session_id = chosen }
     end,
   })
 
@@ -397,7 +491,9 @@ function M.setup(opts)
     bind_mode("leader", keys.prev_tab, "client.tab.previous")
 
     -- Groups (sessions)
-    bind_mode("leader", keys.switch_group, "session.switch")
+    bind_mode("leader", keys.switch_group, "trex_switch_group")
+    bind_mode("leader", keys.prev_group, "session.previous")
+    bind_mode("leader", keys.next_group, "session.next")
     bind_mode("leader", keys.rename_group, "session.rename")
 
     -- Worktrees and help
@@ -419,6 +515,7 @@ function M.setup(opts)
       rex.bind("alt+cmd+down", "session.next")
       for i = 1, 9 do
         rex.bind("cmd+" .. tostring(i), "client.tab.goto", { index = i })
+        rex.bind("alt+cmd+" .. tostring(i), "trex_switch_group", { index = i })
       end
     end
   end
