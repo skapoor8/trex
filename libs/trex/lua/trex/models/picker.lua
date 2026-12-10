@@ -1,5 +1,57 @@
 local M = {}
 
+function M.rotate_to_active(items, active_idx)
+  if not active_idx or active_idx <= 1 or active_idx > #items then
+    return items
+  end
+  local rotated = {}
+  for i = active_idx, #items do
+    table.insert(rotated, items[i])
+  end
+  for i = 1, active_idx - 1 do
+    table.insert(rotated, items[i])
+  end
+  return rotated
+end
+
+function M.build_tab_items(windows, active_window_id)
+  local items = {}
+  local active_idx = nil
+  for i, win in ipairs(windows or {}) do
+    local label = (win.label and win.label ~= "" and win.label) or ("Tab " .. tostring(i))
+    local is_active = active_window_id ~= nil and win.window_id == active_window_id
+    if is_active then
+      active_idx = i
+    end
+    table.insert(items, {
+      id = win.window_id,
+      title = tostring(i) .. ": " .. label,
+      detail = is_active and "active" or nil,
+      icon = "terminal",
+    })
+  end
+  return M.rotate_to_active(items, active_idx)
+end
+
+function M.build_session_items(sessions, active_session_id)
+  local items = {}
+  local active_idx = nil
+  for i, sess in ipairs(sessions or {}) do
+    local label = (sess.label and sess.label ~= "" and sess.label) or ("Session " .. tostring(i))
+    local is_active = active_session_id ~= nil and sess.session_id == active_session_id
+    if is_active then
+      active_idx = i
+    end
+    table.insert(items, {
+      id = sess.session_id,
+      title = tostring(i) .. ": " .. label,
+      detail = is_active and "active" or nil,
+      icon = "folder",
+    })
+  end
+  return M.rotate_to_active(items, active_idx)
+end
+
 local function chord_label(prefix, key)
   if not key or key == false then
     return nil
@@ -7,7 +59,7 @@ local function chord_label(prefix, key)
   return prefix .. " " .. key
 end
 
-function M.build_entries(config)
+function M.build_shortcut_entries(config)
   local prefix = config.prefix or "ctrl+b"
   local keys = config.keys or {}
   local entries = {}
@@ -29,9 +81,11 @@ function M.build_entries(config)
   -- Panes
   add(keys.split_right, "Split Right", "pane.split.right", "terminal")
   add(keys.split_down, "Split Down", "pane.split.down", "terminal")
-  add(keys.resize, "Resize Panes (h/j/k/l, =, Esc)", "client.mode.enter", "code", {
-    name = "pane-resize",
-  })
+  add(keys.focus_left, "Focus Pane Left", "pane.focus.left", "terminal")
+  add(keys.focus_down, "Focus Pane Down", "pane.focus.down", "terminal")
+  add(keys.focus_up, "Focus Pane Up", "pane.focus.up", "terminal")
+  add(keys.focus_right, "Focus Pane Right", "pane.focus.right", "terminal")
+  add(keys.resize, "Resize Panes (h/j/k/l, =, Esc)", "trex_resize_mode", "code")
   add(keys.zoom, "Zoom Pane", "pane.zoom", "code")
   add(keys.close_pane, "Close Pane", "pane.close", "terminal")
 
@@ -60,7 +114,7 @@ end
 
 function M.to_pick_items(entries)
   local items = {}
-  for _, entry in ipairs(entries) do
+  for _, entry in ipairs(entries or {}) do
     table.insert(items, {
       id = entry.id,
       title = entry.title,
@@ -69,63 +123,6 @@ function M.to_pick_items(entries)
     })
   end
   return items
-end
-
-function M.dispatch(action_id, args)
-  if type(action_id) ~= "string" or action_id == "" then
-    return nil
-  end
-
-  if string.find(action_id, ".", 1, true) then
-    if
-      type(rex) == "table"
-      and type(rex.client) == "table"
-      and type(rex.client.queue) == "function"
-    then
-      rex.client.queue(action_id, args)
-    end
-    return { queued = action_id }
-  end
-
-  if type(rex) == "table" and type(rex.invoke) == "function" then
-    local result, err = rex.invoke(action_id, args)
-    if err ~= nil then
-      error(err, 0)
-    end
-    return result
-  end
-
-  return { invoked = action_id }
-end
-
-function M.open(config, args)
-  local entries = M.build_entries(config)
-  local selected = type(args) == "table" and args.select or nil
-
-  if not selected then
-    if type(rex) ~= "table" or type(rex.ui) ~= "table" or type(rex.ui.pick) ~= "function" then
-      return nil
-    end
-    selected = rex.ui.pick({
-      title = "Shortcuts",
-      placeholder = "Filter shortcuts",
-      items = M.to_pick_items(entries),
-    })
-  end
-
-  if not selected then
-    return nil
-  end
-
-  local selected_args = nil
-  for _, entry in ipairs(entries) do
-    if entry.id == selected then
-      selected_args = entry.args
-      break
-    end
-  end
-
-  return M.dispatch(selected, selected_args)
 end
 
 return M
