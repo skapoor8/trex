@@ -24,7 +24,7 @@ describe('trex Rex Lua plugin', () => {
     expect(report.exists).toBe(true)
     expect(report.path).toBe(harness.initLuaPath)
     expect(report.diagnostics).toEqual([])
-    expect(report.bindings).toBe(47)
+    expect(report.bindings).toBe(50)
     expect(report.modes).toBe(2)
 
     const actionNames = report.actions.map((action) => action.name)
@@ -72,7 +72,7 @@ describe('trex Rex Lua plugin', () => {
     const { result, report } = await harness.configCheck()
     expect(result.code, result.stderr).toBe(0)
     expect(report.diagnostics).toEqual([])
-    expect(report.bindings).toBe(46)
+    expect(report.bindings).toBe(49)
     expect(report.modes).toBe(2)
 
     const { value } = await harness.doEval<{ configured: string; defaultPrefix: string }>(`

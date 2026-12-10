@@ -43,11 +43,14 @@ function M.build_entries(config)
   add(keys.next_tab, "Next Tab", "client.tab.next", "globe")
   add(keys.prev_tab, "Previous Tab", "client.tab.previous", "globe")
 
-  -- Groups
-  add(keys.switch_group, "Switch Group...", "trex_switch_group", "folder")
-  add(keys.prev_group, "Previous Group", "session.previous", "folder")
-  add(keys.next_group, "Next Group", "session.next", "folder")
-  add(keys.rename_group, "Rename Group", "session.rename", "folder")
+  -- Sessions
+  add(keys.switch_group, "Switch Session...", "trex_switch_group", "folder")
+  add(keys.prev_group, "Previous Session", "session.previous", "folder")
+  add(keys.next_group, "Next Session", "session.next", "folder")
+  add(keys.rename_group, "Rename Session", "session.rename", "folder")
+  add(keys.collapse_session, "Collapse Session", "session.collapse", "folder")
+  add(keys.expand_session, "Expand Session", "session.expand", "folder")
+  add(keys.collapse_other_sessions, "Collapse Other Sessions", "session.collapse_others", "folder")
 
   -- Worktrees
   add(keys.new_worktree, "New Worktree...", "trex_new_worktree", "branch")

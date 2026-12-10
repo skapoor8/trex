@@ -108,6 +108,18 @@ assert(
   "expected shift+4 rename group binding"
 )
 assert(
+  registered_bindings["leader/shift+,"].action == "session.collapse",
+  "expected shift+, collapse session binding"
+)
+assert(
+  registered_bindings["leader/shift+."].action == "session.expand",
+  "expected shift+. expand session binding"
+)
+assert(
+  registered_bindings["leader/o"].action == "session.collapse_others",
+  "expected o collapse other sessions binding"
+)
+assert(
   registered_bindings["alt+cmd+1"].action == "trex_switch_group"
     and registered_bindings["alt+cmd+1"].args.index == 1,
   "expected alt+cmd+1 group jump binding"

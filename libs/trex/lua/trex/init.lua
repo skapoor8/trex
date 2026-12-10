@@ -23,6 +23,9 @@ M.defaults = {
     prev_group = "[",
     next_group = "]",
     rename_group = "shift+4",
+    collapse_session = "shift+,",
+    expand_session = "shift+.",
+    collapse_other_sessions = "o",
     new_worktree = "w",
     shortcuts = "shift+/",
     zoom = "z",
@@ -220,10 +223,10 @@ function M.setup(opts)
 
   rex.action({
     name = "trex_switch_group",
-    title = "Switch Group...",
-    description = "Fuzzy-switch or jump by index to a tab group (session)",
+    title = "Switch Session...",
+    description = "Fuzzy-switch or jump by index to a session",
     category = "Session",
-    keywords = "trex group session switch jump",
+    keywords = "trex session group switch jump",
     args = {
       session_id = "string?",
       index = "integer?",
@@ -261,7 +264,7 @@ function M.setup(opts)
         local active_idx = nil
         for i, sess in ipairs(sessions) do
           local label = (sess.label and sess.label ~= "" and sess.label)
-            or ("Group " .. tostring(i))
+            or ("Session " .. tostring(i))
           local is_active = active_session_id ~= nil and sess.session_id == active_session_id
           if is_active then
             active_idx = i
@@ -274,8 +277,8 @@ function M.setup(opts)
           })
         end
         chosen = rex.ui.pick({
-          title = "Switch Group",
-          placeholder = "Filter groups",
+          title = "Switch Session",
+          placeholder = "Filter sessions",
           items = rotate_to_active(items, active_idx),
         })
       end
@@ -410,19 +413,19 @@ function M.setup(opts)
           return nil
         end
         choice = rex.ui.pick({
-          title = "New Tab in Group",
+          title = "New Tab",
           placeholder = "Choose tab type",
           items = {
             {
               id = "worktree",
               title = "New git worktree...",
-              subtitle = "Create a git worktree and open a tab in this group",
+              subtitle = "Create a git worktree and open a tab in this session",
               icon = "branch",
             },
             {
               id = "tab",
               title = "Plain terminal tab",
-              subtitle = "Open a blank shell tab in this group",
+              subtitle = "Open a blank shell tab in this session",
               icon = "terminal",
             },
           },
@@ -490,11 +493,14 @@ function M.setup(opts)
     bind_mode("leader", keys.next_tab, "client.tab.next")
     bind_mode("leader", keys.prev_tab, "client.tab.previous")
 
-    -- Groups (sessions)
+    -- Sessions
     bind_mode("leader", keys.switch_group, "trex_switch_group")
     bind_mode("leader", keys.prev_group, "session.previous")
     bind_mode("leader", keys.next_group, "session.next")
     bind_mode("leader", keys.rename_group, "session.rename")
+    bind_mode("leader", keys.collapse_session, "session.collapse")
+    bind_mode("leader", keys.expand_session, "session.expand")
+    bind_mode("leader", keys.collapse_other_sessions, "session.collapse_others")
 
     -- Worktrees and help
     bind_mode("leader", keys.new_worktree, "trex_new_worktree")
