@@ -3,8 +3,9 @@ package.path = "./lua/?.lua;./lua/?/init.lua;./tests/?.lua;" .. package.path
 local spec = require("spec_helper")
 local describe, before_each, it = spec.describe, spec.before_each, spec.it
 
+local Path = require("trex.utils.path")
 local WorktreeModel = require("trex.models.worktree")
-local PickerModel = require("trex.models.picker")
+local Switchers = require("trex.ui.switchers")
 local NavigationService = require("trex.services.navigation_service")
 local trex = require("trex")
 
@@ -29,8 +30,8 @@ describe("When normalizing worktree paths and branch slugs", function()
 
   it("Matches only paths strictly inside the configured root boundary", function()
     -- Arrange / Act / Assert
-    assert(WorktreeModel.is_under_root("/tmp/wt/repo/branch", "/tmp/wt") == true)
-    assert(WorktreeModel.is_under_root("/tmp/wt-other/repo/branch", "/tmp/wt") == false)
+    assert(Path.is_under_root("/tmp/wt/repo/branch", "/tmp/wt") == true)
+    assert(Path.is_under_root("/tmp/wt-other/repo/branch", "/tmp/wt") == false)
   end)
 end)
 
@@ -46,7 +47,7 @@ describe("When building and rotating picker lists", function()
     }
 
     -- Act
-    local items = PickerModel.build_tab_items(windows, "w-2")
+    local items = Switchers.build_tab_items(windows, "w-2")
 
     -- Assert
     assert(items[1].id == "w-2" and items[1].title == "2: two" and items[1].detail == "active")
@@ -63,7 +64,7 @@ describe("When building and rotating picker lists", function()
     }
 
     -- Act
-    local items = PickerModel.build_session_items(sessions, "s-3")
+    local items = Switchers.build_session_items(sessions, "s-3")
 
     -- Assert
     assert(items[1].id == "s-3" and items[1].title == "3: gamma" and items[1].detail == "active")

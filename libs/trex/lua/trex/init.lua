@@ -1,6 +1,8 @@
+local Path = require("trex.utils.path")
+local Git = require("trex.utils.git")
+local List = require("trex.utils.list")
 local Config = require("trex.models.config")
 local WorktreeModel = require("trex.models.worktree")
-local PickerModel = require("trex.models.picker")
 local WorktreeService = require("trex.services.worktree_service")
 local NavigationService = require("trex.services.navigation_service")
 local Shortcuts = require("trex.ui.shortcuts")
@@ -11,10 +13,14 @@ local CloseTab = require("trex.ui.close_tab")
 local M = {}
 
 M.defaults = Config.defaults
+M.utils = {
+  path = Path,
+  git = Git,
+  list = List,
+}
 M.models = {
   config = Config,
   worktree = WorktreeModel,
-  picker = PickerModel,
 }
 M.services = {
   worktree = WorktreeService,

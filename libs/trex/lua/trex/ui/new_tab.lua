@@ -1,4 +1,5 @@
-local WorktreeModel = require("trex.models.worktree")
+local Path = require("trex.utils.path")
+local Git = require("trex.utils.git")
 local WorktreeService = require("trex.services.worktree_service")
 local NavigationService = require("trex.services.navigation_service")
 
@@ -8,7 +9,7 @@ function M.new_worktree(ctx, args, config)
   args = type(args) == "table" and args or {}
 
   local repo_input = args.repo or WorktreeService.focused_cwd(ctx)
-  if not WorktreeModel.nonempty(repo_input) then
+  if not Path.nonempty(repo_input) then
     if type(rex) ~= "table" or type(rex.ui) ~= "table" or type(rex.ui.input) ~= "function" then
       error("Repository path is required", 0)
     end
@@ -17,20 +18,20 @@ function M.new_worktree(ctx, args, config)
       placeholder = "~/Projects/my-repo",
       confirm = "Use repository",
     })
-    if not WorktreeModel.nonempty(repo_input) then
+    if not Path.nonempty(repo_input) then
       return nil
     end
   end
 
-  repo_input = WorktreeModel.expand_home(WorktreeModel.trim(repo_input))
-  local repo, repo_err = WorktreeService.detect_repo(repo_input)
+  repo_input = Path.expand_home(Path.trim(repo_input))
+  local repo, repo_err = Git.detect_repo(repo_input)
   if not repo then
     error("Not a git repository (" .. repo_input .. "): " .. tostring(repo_err), 0)
   end
 
   local interactive_branch = args.branch == nil
   local branch = args.branch
-  if not WorktreeModel.nonempty(branch) then
+  if not Path.nonempty(branch) then
     if type(rex) ~= "table" or type(rex.ui) ~= "table" or type(rex.ui.input) ~= "function" then
       error("Branch name is required", 0)
     end
@@ -39,16 +40,16 @@ function M.new_worktree(ctx, args, config)
       placeholder = "feature/my-task",
       confirm = "Create worktree",
     })
-    if not WorktreeModel.nonempty(branch) then
+    if not Path.nonempty(branch) then
       return nil
     end
   end
-  branch = WorktreeModel.trim(branch)
+  branch = Path.trim(branch)
 
-  local exists = WorktreeService.branch_exists(repo.root, branch)
+  local exists = Git.branch_exists(repo.root, branch)
   local base = args.base
-  if not exists and not WorktreeModel.nonempty(base) and interactive_branch then
-    local branches = WorktreeService.list_branches(repo.root)
+  if not exists and not Path.nonempty(base) and interactive_branch then
+    local branches = Git.list_branches(repo.root)
     if
       #branches > 0
       and type(rex) == "table"
@@ -70,8 +71,8 @@ function M.new_worktree(ctx, args, config)
     end
   end
 
-  local worktree_root = WorktreeModel.nonempty(args.worktree_root)
-    or WorktreeModel.nonempty(config and config.worktree_root)
+  local worktree_root = Path.nonempty(args.worktree_root)
+    or Path.nonempty(config and config.worktree_root)
   local target_path = WorktreeService.add(repo, branch, base, worktree_root)
 
   local window_id = nil
