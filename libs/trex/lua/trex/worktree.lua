@@ -272,4 +272,131 @@ function M.create(ctx, args, config)
   }
 end
 
+local function normalize_path(path)
+  if not path then
+    return nil
+  end
+  local cleaned = string.gsub(expand_home(trim(path)), "/+$", "")
+  if cleaned == "" then
+    return "/"
+  end
+  return cleaned
+end
+
+function M.is_under_root(path, root)
+  local norm_path = normalize_path(path)
+  local norm_root = normalize_path(root)
+  if not norm_path or not norm_root then
+    return false
+  end
+  if norm_path == norm_root then
+    return true
+  end
+  return string.sub(norm_path, 1, #norm_root + 1) == norm_root .. "/"
+end
+
+local function resolve_git_path(toplevel, raw)
+  local cleaned = trim(raw)
+  if cleaned == "" then
+    return nil
+  end
+  if string.sub(cleaned, 1, 1) ~= "/" then
+    cleaned = toplevel .. "/" .. cleaned
+  end
+  return normalize_path(cleaned)
+end
+
+function M.inspect(cwd, worktree_root)
+  local resolved_cwd = nonempty(cwd)
+  if not resolved_cwd then
+    return nil
+  end
+  resolved_cwd = expand_home(resolved_cwd)
+
+  local top_res = run_git(resolved_cwd, { "rev-parse", "--show-toplevel" })
+  if not top_res or not top_res.ok then
+    return nil
+  end
+  local toplevel = normalize_path(top_res.stdout)
+
+  local git_dir_res = run_git(toplevel, { "rev-parse", "--git-dir" })
+  local common_res = run_git(toplevel, { "rev-parse", "--git-common-dir" })
+  if not git_dir_res or not git_dir_res.ok or not common_res or not common_res.ok then
+    return nil
+  end
+
+  local git_dir = resolve_git_path(toplevel, git_dir_res.stdout)
+  local common_dir = resolve_git_path(toplevel, common_res.stdout)
+  local is_linked = git_dir ~= nil and common_dir ~= nil and git_dir ~= common_dir
+
+  local main_root = toplevel
+  if common_dir then
+    local stripped = string.gsub(common_dir, "/%.git$", "")
+    if stripped ~= common_dir and stripped ~= "" then
+      main_root = stripped
+    end
+  end
+
+  local branch_res = run_git(toplevel, { "rev-parse", "--abbrev-ref", "HEAD" })
+  local branch = (branch_res and branch_res.ok) and trim(branch_res.stdout) or "HEAD"
+
+  local status_res = run_git(toplevel, { "status", "--porcelain" })
+  local dirty_count = 0
+  if status_res and status_res.ok then
+    for line in string.gmatch(status_res.stdout or "", "[^\r\n]+") do
+      if trim(line) ~= "" then
+        dirty_count = dirty_count + 1
+      end
+    end
+  end
+
+  local root_base = nonempty(worktree_root) or M.default_root()
+  local is_managed = is_linked and M.is_under_root(toplevel, root_base)
+
+  return {
+    root = toplevel,
+    main_root = main_root,
+    repo_name = M.basename(main_root),
+    branch = branch,
+    is_linked_worktree = is_linked,
+    is_managed = is_managed,
+    is_dirty = dirty_count > 0,
+    dirty_count = dirty_count,
+  }
+end
+
+function M.remove(info, opts)
+  opts = type(opts) == "table" and opts or {}
+  if type(info) ~= "table" or not info.is_managed then
+    error("Refusing to remove unmanaged directory or main checkout", 0)
+  end
+
+  local force = opts.force == true
+  local remove_args = { "worktree", "remove" }
+  if force then
+    table.insert(remove_args, "--force")
+  end
+  table.insert(remove_args, info.root)
+
+  local rm_res, rm_err = run_git(info.main_root, remove_args)
+  if not rm_res or not rm_res.ok then
+    error("git worktree remove failed: " .. tostring((rm_res and trim(rm_res.stderr)) or rm_err), 0)
+  end
+
+  local deleted_branch = nil
+  if opts.delete_branch == true and info.branch and info.branch ~= "HEAD" then
+    local flag = force and "-D" or "-d"
+    local br_res, br_err = run_git(info.main_root, { "branch", flag, info.branch })
+    if not br_res or not br_res.ok then
+      error("git branch delete failed: " .. tostring((br_res and trim(br_res.stderr)) or br_err), 0)
+    end
+    deleted_branch = info.branch
+  end
+
+  return {
+    removed_path = info.root,
+    deleted_branch = deleted_branch,
+  }
+end
+
 return M

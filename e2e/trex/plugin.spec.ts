@@ -24,18 +24,27 @@ describe('trex Rex Lua plugin', () => {
     expect(report.exists).toBe(true)
     expect(report.path).toBe(harness.initLuaPath)
     expect(report.diagnostics).toEqual([])
-    expect(report.bindings).toBe(11)
+    expect(report.bindings).toBe(36)
+    expect(report.modes).toBe(2)
 
     const actionNames = report.actions.map((action) => action.name)
     expect(actionNames).toEqual(
-      expect.arrayContaining(['trex_ping', 'trex_shortcuts', 'trex_new_tab', 'trex_new_worktree']),
+      expect.arrayContaining([
+        'trex_ping',
+        'trex_shortcuts',
+        'trex_resize_mode',
+        'trex_switch_tab',
+        'trex_new_tab',
+        'trex_close_tab',
+        'trex_new_worktree',
+      ]),
     )
 
     const ping = report.actions.find((action) => action.name === 'trex_ping')
     expect(ping).toMatchObject({
       name: 'trex_ping',
       kind: 'lua',
-      title: 'trex: Ping',
+      title: 'Ping',
       category: 'trex',
     })
     expect(ping?.source).toContain(join(trexLuaDir, 'trex/init.lua'))
@@ -62,7 +71,8 @@ describe('trex Rex Lua plugin', () => {
     const { result, report } = await harness.configCheck()
     expect(result.code, result.stderr).toBe(0)
     expect(report.diagnostics).toEqual([])
-    expect(report.bindings).toBe(10)
+    expect(report.bindings).toBe(35)
+    expect(report.modes).toBe(2)
 
     const { value } = await harness.doEval<{ configured: string; defaultPrefix: string }>(`
       local trex = require("trex")
@@ -150,6 +160,101 @@ describe('trex Rex Lua plugin', () => {
       expect(res.stderr + res.stdout).toMatch(/Not a git repository/i)
     } finally {
       rmSync(nonGitDir, { recursive: true, force: true })
+    }
+  })
+
+  it('handles trex_close_tab safely for managed, dirty, external, and main checkouts', async () => {
+    const harness = getHarness()
+    const tempBase = realpathSync(mkdtempSync(join(tmpdir(), 'trex-close-e2e-')))
+    const repoDir = join(tempBase, 'sample-repo')
+    const worktreeRoot = join(tempBase, 'managed-worktrees')
+    const externalWorktree = join(tempBase, 'external-wt')
+
+    try {
+      expect((await command('git', ['init', '-b', 'main', repoDir])).code).toBe(0)
+      writeFileSync(join(repoDir, 'README.md'), '# sample\n', 'utf8')
+      expect((await command('git', ['-C', repoDir, 'add', 'README.md'])).code).toBe(0)
+      expect(
+        (
+          await command('git', [
+            '-C',
+            repoDir,
+            '-c',
+            'user.name=E2E',
+            '-c',
+            'user.email=e2e@example.test',
+            'commit',
+            '-qm',
+            'initial',
+          ])
+        ).code,
+      ).toBe(0)
+
+      // 1. Main repository checkout is never treated as a managed worktree
+      const mainRes = await harness.doAction<{ action: string; managed: boolean }>(
+        'trex_close_tab',
+        [`cwd=${repoDir}`, `worktree_root=${worktreeRoot}`, 'close_ui=false'],
+      )
+      expect(mainRes.value).toEqual({ action: 'tab', managed: false })
+      expect(existsSync(repoDir)).toBe(true)
+
+      // 2. External linked worktree outside worktree_root is left untouched
+      expect(
+        (await command('git', ['-C', repoDir, 'worktree', 'add', '-b', 'ext/one', externalWorktree]))
+          .code,
+      ).toBe(0)
+      const extRes = await harness.doAction<{ action: string; managed: boolean }>(
+        'trex_close_tab',
+        [`cwd=${externalWorktree}`, `worktree_root=${worktreeRoot}`, 'close_ui=false'],
+      )
+      expect(extRes.value).toEqual({ action: 'tab', managed: false })
+      expect(existsSync(externalWorktree)).toBe(true)
+
+      // 3. Managed worktree under worktree_root: dirty refuses without force, clean removes cleanly
+      const created = await harness.doAction<WorktreeResult>('trex_new_worktree', [
+        `repo=${repoDir}`,
+        'branch=feature/close-me',
+        `worktree_root=${worktreeRoot}`,
+        'open_tab=false',
+      ])
+      const wtPath = created.value.path
+      expect(existsSync(wtPath)).toBe(true)
+
+      writeFileSync(join(wtPath, 'dirty.txt'), 'uncommitted\n', 'utf8')
+      const dirtyRes = await harness.rex([
+        'do',
+        harness.initLuaPath,
+        '--action',
+        'trex_close_tab',
+        `cwd=${wtPath}`,
+        `worktree_root=${worktreeRoot}`,
+        'mode=worktree',
+        'force=false',
+        'close_ui=false',
+        '--json',
+      ])
+      expect(dirtyRes.code).not.toBe(0)
+      expect(existsSync(wtPath)).toBe(true)
+
+      const removed = await harness.doAction<{
+        action: string
+        managed: boolean
+        removed_path: string
+      }>('trex_close_tab', [
+        `cwd=${wtPath}`,
+        `worktree_root=${worktreeRoot}`,
+        'mode=worktree',
+        'force=true',
+        'close_ui=false',
+      ])
+      expect(removed.value).toMatchObject({
+        action: 'worktree',
+        managed: true,
+        removed_path: wtPath,
+      })
+      expect(existsSync(wtPath)).toBe(false)
+    } finally {
+      rmSync(tempBase, { recursive: true, force: true })
     }
   })
 

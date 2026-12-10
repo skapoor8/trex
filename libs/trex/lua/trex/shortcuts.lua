@@ -1,10 +1,10 @@
 local M = {}
 
-local function seq(prefix, key)
+local function chord_label(prefix, key)
   if not key or key == false then
     return nil
   end
-  return prefix .. ">" .. key
+  return prefix .. " " .. key
 end
 
 function M.build_entries(config)
@@ -12,35 +12,43 @@ function M.build_entries(config)
   local keys = config.keys or {}
   local entries = {}
 
-  local function add(key_value, title, action, icon)
-    local chord = seq(prefix, key_value)
+  local function add(key_value, title, action, icon, action_args)
+    local chord = chord_label(prefix, key_value)
     if chord then
       table.insert(entries, {
         id = action,
         key = chord,
         title = title,
         action = action,
+        args = action_args,
         icon = icon,
       })
     end
   end
 
-  add(keys.split_right, "Split Pane Right", "pane.split.right", "terminal")
-  add(keys.split_down, "Split Pane Down", "pane.split.down", "terminal")
-  add(keys.new_tab, "New Tab or Worktree...", "trex_new_tab", "plus")
-  add(keys.new_worktree, "New Git Worktree...", "trex_new_worktree", "branch")
-  add(keys.zoom, "Toggle Pane Zoom", "pane.zoom", "code")
-  add(keys.close_pane, "Close Focused Pane", "pane.close", "terminal")
+  -- Panes
+  add(keys.split_right, "Split Right", "pane.split.right", "terminal")
+  add(keys.split_down, "Split Down", "pane.split.down", "terminal")
+  add(keys.resize, "Resize Panes (h/j/k/l, =, Esc)", "client.mode.enter", "code", {
+    name = "pane-resize",
+  })
+  add(keys.zoom, "Zoom Pane", "pane.zoom", "code")
+  add(keys.close_pane, "Close Pane", "pane.close", "terminal")
+
+  -- Tabs
+  add(keys.switch_tab, "Switch Tab...", "trex_switch_tab", "globe")
+  add(keys.new_tab, "New Tab...", "trex_new_tab", "plus")
+  add(keys.close_tab, "Close Tab", "trex_close_tab", "terminal")
+  add(keys.rename_tab, "Rename Tab", "client.tab.rename", "code")
   add(keys.next_tab, "Next Tab", "client.tab.next", "globe")
   add(keys.prev_tab, "Previous Tab", "client.tab.previous", "globe")
 
-  table.insert(entries, {
-    id = "trex_ping",
-    key = "command palette",
-    title = "trex: Ping",
-    action = "trex_ping",
-    icon = "star",
-  })
+  -- Groups
+  add(keys.switch_group, "Switch Group...", "session.switch", "folder")
+  add(keys.rename_group, "Rename Group", "session.rename", "folder")
+
+  -- Worktrees
+  add(keys.new_worktree, "New Worktree...", "trex_new_worktree", "branch")
 
   return entries
 end
@@ -51,8 +59,7 @@ function M.to_pick_items(entries)
     table.insert(items, {
       id = entry.id,
       title = entry.title,
-      subtitle = entry.key,
-      detail = entry.action,
+      detail = entry.key,
       icon = entry.icon,
     })
   end
@@ -95,7 +102,7 @@ function M.open(config, args)
       return nil
     end
     selected = rex.ui.pick({
-      title = "trex Shortcuts",
+      title = "Shortcuts",
       placeholder = "Filter shortcuts",
       items = M.to_pick_items(entries),
     })
@@ -105,7 +112,15 @@ function M.open(config, args)
     return nil
   end
 
-  return M.dispatch(selected)
+  local selected_args = nil
+  for _, entry in ipairs(entries) do
+    if entry.id == selected then
+      selected_args = entry.args
+      break
+    end
+  end
+
+  return M.dispatch(selected, selected_args)
 end
 
 return M

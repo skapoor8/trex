@@ -2,6 +2,7 @@ package.path = "./lua/?.lua;./lua/?/init.lua;" .. package.path
 
 local registered_actions = {}
 local registered_bindings = {}
+local registered_modes = {}
 local queued_actions = {}
 local invoked_actions = {}
 
@@ -11,6 +12,9 @@ _G.rex = {
   end,
   bind = function(key, action, args)
     registered_bindings[key] = { action = action, args = args }
+  end,
+  mode = function(name, opts)
+    registered_modes[name] = opts
   end,
   client = {
     queue = function(action, args)
@@ -43,24 +47,87 @@ assert(registered_actions.trex_new_worktree ~= nil, "expected trex_new_worktree 
 assert(registered_actions.trex_ping.run() == "pong", "expected trex_ping to return pong")
 
 assert(
-  registered_bindings["ctrl+a>v"].action == "pane.split.right",
+  registered_bindings["ctrl+a"].action == "client.mode.enter",
+  "expected prefix to enter trex mode"
+)
+assert(
+  registered_bindings["ctrl+a"].args.name == "leader"
+    and registered_bindings["ctrl+a"].args.once == true,
+  "expected prefix to enter one-shot leader mode"
+)
+assert(
+  registered_modes["leader"] and registered_modes["leader"].exclusive == true,
+  "expected leader mode to be exclusive"
+)
+assert(
+  registered_bindings["leader/v"].action == "pane.split.right",
   "expected v split right binding"
 )
-assert(registered_bindings["ctrl+a>-"].action == "pane.split.down", "expected - split down binding")
+assert(registered_bindings["leader/-"].action == "pane.split.down", "expected - split down binding")
 assert(
-  registered_bindings["ctrl+a>shift+/"].action == "trex_shortcuts",
+  registered_bindings["leader/r"].action == "trex_resize_mode",
+  "expected r resize mode binding"
+)
+assert(
+  registered_modes["pane-resize"] and registered_modes["pane-resize"].exclusive == true,
+  "expected pane-resize mode to be exclusive"
+)
+assert(
+  registered_bindings["pane-resize/h"].action == "pane.resize",
+  "expected pane-resize/h binding"
+)
+assert(
+  registered_bindings["pane-resize/="].action == "pane.balance",
+  "expected pane-resize/= balance binding"
+)
+assert(
+  registered_bindings["leader/shift+/"].action == "trex_shortcuts",
   "expected shift+/ shortcuts binding"
 )
-assert(registered_bindings["ctrl+a>c"].action == "trex_new_tab", "expected c new tab binding")
+assert(registered_bindings["leader/t"].action == "trex_switch_tab", "expected t switch tab binding")
+assert(registered_bindings["leader/c"].action == "trex_new_tab", "expected c new tab binding")
 assert(
-  registered_bindings["ctrl+a>w"].action == "trex_new_worktree",
+  registered_bindings["leader/shift+x"].action == "trex_close_tab",
+  "expected shift+x close tab binding"
+)
+assert(
+  registered_bindings["leader/,"].action == "client.tab.rename",
+  "expected , rename tab binding"
+)
+assert(
+  registered_bindings["leader/s"].action == "session.switch",
+  "expected s switch group binding"
+)
+assert(
+  registered_bindings["leader/shift+4"].action == "session.rename",
+  "expected shift+4 rename group binding"
+)
+assert(
+  registered_bindings["shift+cmd+["].action == "client.tab.previous",
+  "expected shift+cmd+[ previous tab binding"
+)
+assert(
+  registered_bindings["shift+cmd+]"].action == "client.tab.next",
+  "expected shift+cmd+] next tab binding"
+)
+assert(
+  registered_bindings["alt+cmd+up"].action == "session.previous",
+  "expected alt+cmd+up previous group binding"
+)
+assert(
+  registered_bindings["alt+cmd+down"].action == "session.next",
+  "expected alt+cmd+down next group binding"
+)
+assert(
+  registered_bindings["cmd+1"].action == "client.tab.goto"
+    and registered_bindings["cmd+1"].args.index == 1,
+  "expected cmd+1 tab goto binding"
+)
+assert(
+  registered_bindings["leader/w"].action == "trex_new_worktree",
   "expected w new worktree binding"
 )
-assert(
-  registered_bindings["ctrl+a>ctrl+a"].action == "pane.send_key",
-  "expected prefix passthrough binding"
-)
-assert(registered_bindings["ctrl+a>ctrl+a"].args.key == "ctrl+a", "expected passthrough key arg")
+assert(registered_bindings["leader/ctrl+a"] == nil, "expected passthrough disabled by default")
 assert(registered_bindings["cmd+t"].action == "trex_new_tab", "expected cmd+t override binding")
 
 -- Given trex_shortcuts with select="trex_ping", it invokes trex_ping and returns pong
@@ -89,5 +156,7 @@ assert(
   trex.worktree.worktree_path("   ", "trex", "feature/herdr-basics")
     == trex.worktree.default_root() .. "/trex/feature-herdr-basics"
 )
+assert(trex.worktree.is_under_root("/tmp/wt/repo/branch", "/tmp/wt") == true)
+assert(trex.worktree.is_under_root("/tmp/wt-other/repo/branch", "/tmp/wt") == false)
 
 print("smoke ok")
