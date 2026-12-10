@@ -261,6 +261,19 @@ function M.create(ctx, args, config)
     if type(win) == "table" then
       window_id = win.window_id
     end
+    if window_id and type(rex.client) == "table" and type(rex.client.queue) == "function" then
+      local session_id = type(ctx) == "table" and ctx.session_id or nil
+      if not session_id and type(rex.session.view) == "function" then
+        local view = rex.session.view({})
+        session_id = type(view) == "table" and view.session_id or nil
+      end
+      if session_id then
+        rex.client.queue("session.select", {
+          session_id = session_id,
+          window_id = window_id,
+        })
+      end
+    end
   end
 
   return {

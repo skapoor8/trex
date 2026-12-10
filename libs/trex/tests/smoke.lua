@@ -228,4 +228,41 @@ assert(grp_pick_res.session_id == "s-3")
 local grp_idx_res = registered_actions.trex_switch_group.run({}, { index = 2 })
 assert(grp_idx_res.session_id == "s-2")
 
+-- Given worktree.create opens a new tab, it queues session.select to focus the new tab in the client
+local orig_exec = _G.rex.exec
+local orig_layout = _G.rex.layout
+_G.rex.exec = function(argv)
+  local cmd = table.concat(argv, " ")
+  if string.find(cmd, "--show-toplevel", 1, true) then
+    return { ok = true, stdout = "/tmp/fake-repo\n", stderr = "" }
+  elseif string.find(cmd, "--git-common-dir", 1, true) then
+    return { ok = true, stdout = ".git\n", stderr = "" }
+  elseif string.find(cmd, "show-ref", 1, true) then
+    return { ok = false, stdout = "", stderr = "" }
+  end
+  return { ok = true, stdout = "", stderr = "" }
+end
+_G.rex.layout = {
+  block = function(spec)
+    return spec
+  end,
+}
+_G.rex.session.new_window = function()
+  return { window_id = "w-new-wt" }, nil
+end
+
+local before_queued = #queued_actions
+local wt_res = trex.worktree.create(
+  { session_id = "s-1" },
+  { repo = "/tmp/fake-repo", branch = "feature/focus-tab", worktree_root = "/tmp/wt" },
+  {}
+)
+assert(wt_res.window_id == "w-new-wt", "expected new window_id from worktree.create")
+assert(#queued_actions == before_queued + 1, "expected session.select to be queued")
+assert(queued_actions[#queued_actions].action == "session.select")
+assert(queued_actions[#queued_actions].args.session_id == "s-1")
+assert(queued_actions[#queued_actions].args.window_id == "w-new-wt")
+_G.rex.exec = orig_exec
+_G.rex.layout = orig_layout
+
 print("smoke ok")
