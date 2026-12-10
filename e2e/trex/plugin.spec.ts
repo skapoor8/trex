@@ -254,6 +254,54 @@ describe('trex Rex Lua plugin', () => {
         removed_path: wtPath,
       })
       expect(existsSync(wtPath)).toBe(false)
+
+      // 4. Recreating the same worktree (reusing kept branch) succeeds cleanly
+      const recreated = await harness.doAction<WorktreeResult>('trex_new_worktree', [
+        `repo=${repoDir}`,
+        'branch=feature/close-me',
+        `worktree_root=${worktreeRoot}`,
+        'open_tab=false',
+      ])
+      expect(recreated.value).toMatchObject({
+        repo: repoDir,
+        branch: 'feature/close-me',
+        path: wtPath,
+      })
+      expect(existsSync(wtPath)).toBe(true)
+
+      // 5. Deleting both worktree and branch, then recreating the same worktree fresh succeeds
+      const removedWithBranch = await harness.doAction<{
+        action: string
+        managed: boolean
+        removed_path: string
+        deleted_branch: string | null
+      }>('trex_close_tab', [
+        `cwd=${wtPath}`,
+        `worktree_root=${worktreeRoot}`,
+        'mode=worktree_and_branch',
+        'force=true',
+        'close_ui=false',
+      ])
+      expect(removedWithBranch.value).toMatchObject({
+        action: 'worktree_and_branch',
+        managed: true,
+        removed_path: wtPath,
+        deleted_branch: 'feature/close-me',
+      })
+      expect(existsSync(wtPath)).toBe(false)
+
+      const recreatedFresh = await harness.doAction<WorktreeResult>('trex_new_worktree', [
+        `repo=${repoDir}`,
+        'branch=feature/close-me',
+        `worktree_root=${worktreeRoot}`,
+        'open_tab=false',
+      ])
+      expect(recreatedFresh.value).toMatchObject({
+        repo: repoDir,
+        branch: 'feature/close-me',
+        path: wtPath,
+      })
+      expect(existsSync(wtPath)).toBe(true)
     } finally {
       rmSync(tempBase, { recursive: true, force: true })
     }
