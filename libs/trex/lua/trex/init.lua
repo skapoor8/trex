@@ -170,6 +170,14 @@ function M.setup(opts)
     local prefix = config.prefix
     local keys = config.keys
 
+    if type(rex.bindings) == "function" and type(rex.unbind) == "function" then
+      for _, binding in ipairs(rex.bindings({ key = prefix })) do
+        if not binding.mode then
+          rex.unbind(binding)
+        end
+      end
+    end
+
     bind_sequence(prefix, keys.split_right, "pane.split.right")
     bind_sequence(prefix, keys.split_down, "pane.split.down")
     bind_sequence(prefix, keys.new_tab, "trex_new_tab")
