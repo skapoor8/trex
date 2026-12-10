@@ -6,6 +6,17 @@ local function trim(value)
   return (string.gsub(value or "", "^%s*(.-)%s*$", "%1"))
 end
 
+local function nonempty(value)
+  if type(value) ~= "string" then
+    return nil
+  end
+  local cleaned = trim(value)
+  if cleaned == "" then
+    return nil
+  end
+  return cleaned
+end
+
 local function expand_home(path)
   if not path then
     return nil
@@ -45,7 +56,7 @@ function M.worktree_path(root, repo_name, branch)
   if sanitized == "" then
     error("Invalid branch name: " .. tostring(branch), 0)
   end
-  local base_root = string.gsub(root or M.default_root(), "/+$", "")
+  local base_root = string.gsub(nonempty(root) or M.default_root(), "/+$", "")
   return base_root .. "/" .. repo_name .. "/" .. sanitized
 end
 
@@ -200,8 +211,9 @@ function M.create(ctx, args, config)
     end
   end
 
-  local root =
-    expand_home(args.worktree_root or (config and config.worktree_root) or M.default_root())
+  local root = expand_home(
+    nonempty(args.worktree_root) or nonempty(config and config.worktree_root) or M.default_root()
+  )
   local target_path = M.worktree_path(root, repo.name, branch)
   local parent_dir = string.gsub(root, "/+$", "") .. "/" .. repo.name
 

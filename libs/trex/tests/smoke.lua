@@ -85,5 +85,9 @@ assert(
   trex.worktree.worktree_path("/tmp/wt/", "trex", "feature/herdr-basics")
     == "/tmp/wt/trex/feature-herdr-basics"
 )
+assert(
+  trex.worktree.worktree_path("   ", "trex", "feature/herdr-basics")
+    == trex.worktree.default_root() .. "/trex/feature-herdr-basics"
+)
 
 print("smoke ok")
