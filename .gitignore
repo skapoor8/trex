@@ -1,0 +1,7 @@
+.DS_Store
+*.swp
+*.swo
+.direnv/
+bin/
+dist/
+node_modules/
