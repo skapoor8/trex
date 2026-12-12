@@ -1,9 +1,11 @@
 local Path = require("trex.utils.path")
 local Git = require("trex.utils.git")
+local SessionService = require("trex.services.session_service")
 
 local M = {}
 
 local TERMINAL_CREATOR = "com.superlogical.terminal"
+local TERMINAL_SHELL = "com.superlogical.terminal.shell"
 
 function M.focused_cwd(ctx)
   if type(ctx) ~= "table" or not ctx.block_id then
@@ -42,6 +44,44 @@ function M.add(repo, branch, base, worktree_root)
 
   Git.worktree_add(repo.root, target_path, branch, base)
   return target_path
+end
+
+function M.open_tab(ctx, label, target_path)
+  if
+    type(rex) ~= "table"
+    or type(rex.session) ~= "table"
+    or type(rex.session.new_window) ~= "function"
+    or type(rex.layout) ~= "table"
+    or type(rex.layout.block) ~= "function"
+  then
+    return nil
+  end
+
+  local win, win_err = rex.session.new_window({
+    window_label = label,
+    layout = rex.layout.block({
+      flavor = TERMINAL_SHELL,
+      label = label,
+      options = { cwd = target_path },
+    }),
+  })
+  if win_err ~= nil then
+    error(win_err, 0)
+  end
+
+  local window_id = type(win) == "table" and win.window_id or nil
+  if window_id then
+    local session_id = type(ctx) == "table" and ctx.session_id or nil
+    if not session_id then
+      local view = SessionService.get_view()
+      session_id = type(view) == "table" and view.session_id or nil
+    end
+    if session_id then
+      SessionService.select_window(session_id, window_id)
+    end
+  end
+
+  return window_id
 end
 
 function M.inspect(cwd, worktree_root)

@@ -5,8 +5,12 @@ local describe, before_each, it = spec.describe, spec.before_each, spec.it
 
 local Path = require("trex.utils.path")
 local Git = require("trex.utils.git")
+local Component = require("trex.ui.component")
+local Shortcuts = require("trex.ui.shortcuts")
 local Switchers = require("trex.ui.switchers")
-local NavigationService = require("trex.services.navigation_service")
+local NewTab = require("trex.ui.new_tab")
+local CloseTab = require("trex.ui.close_tab")
+local WorktreeService = require("trex.services.worktree_service")
 local trex = require("trex")
 
 describe("When normalizing worktree paths and branch slugs", function()
@@ -72,7 +76,105 @@ describe("When building and rotating picker lists", function()
   end)
 end)
 
-describe("When opening a worktree tab via NavigationService", function()
+describe("When running UI components via Component.define", function()
+  -- fixtures ------------------------------------------------------------------
+
+  local ui_pick_result
+  local ui_pick_calls
+
+  before_each(function()
+    ui_pick_result = "picked"
+    ui_pick_calls = 0
+    _G.rex = {
+      ui = {
+        pick = function()
+          ui_pick_calls = ui_pick_calls + 1
+          return ui_pick_result
+        end,
+      },
+    }
+  end)
+
+  -- tests ---------------------------------------------------------------------
+
+  it("Uses bypass to skip rex.ui and invoke on_select directly", function()
+    -- Arrange
+    local comp = Component.define({
+      bypass = function(props)
+        return props.direct
+      end,
+      render = function()
+        return { kind = "pick", title = "Test", items = {} }
+      end,
+      on_select = function(val)
+        return "selected:" .. val
+      end,
+    })
+
+    -- Act
+    local result = comp.run({ direct = "fast" })
+
+    -- Assert
+    assert(result == "selected:fast")
+    assert(ui_pick_calls == 0)
+  end)
+
+  it("Invokes on_cancel when rex.ui returns nil and on_unavailable when headless", function()
+    -- Arrange
+    local comp = Component.define({
+      render = function()
+        return { kind = "pick", title = "Test", items = {} }
+      end,
+      on_select = function(val)
+        return "selected:" .. val
+      end,
+      on_cancel = function()
+        return "cancelled"
+      end,
+      on_unavailable = function()
+        return "headless"
+      end,
+    })
+
+    -- Act
+    ui_pick_result = nil
+    local cancelled = comp.run({})
+    _G.rex = nil
+    local headless = comp.run({})
+
+    -- Assert
+    assert(cancelled == "cancelled")
+    assert(headless == "headless")
+  end)
+
+  it("Renders pure view specs for Shortcuts, NewTab, and CloseWorktree without rex.ui", function()
+    -- Arrange
+    _G.rex = nil
+    local entries = Shortcuts.build_entries(trex.defaults)
+
+    -- Act
+    local shortcuts_view = Shortcuts.ShortcutsMenu.render({ entries = entries })
+    local new_tab_view = NewTab.NewTabMenu.render({})
+    local close_dirty_view = CloseTab.CloseWorktreeMenu.render({
+      info = {
+        root = "/tmp/wt/trex/feat",
+        branch = "feat",
+        is_dirty = true,
+        dirty_count = 2,
+      },
+    })
+
+    -- Assert
+    assert(shortcuts_view.kind == "pick" and shortcuts_view.title == "Shortcuts")
+    assert(#shortcuts_view.items == #entries)
+    assert(new_tab_view.kind == "pick" and new_tab_view.items[1].id == "worktree")
+    assert(close_dirty_view.kind == "pick")
+    assert(close_dirty_view.items[2].id == "worktree_force")
+    assert(close_dirty_view.items[3].id == "worktree_and_branch_force")
+  end)
+end)
+
+describe("When opening a worktree tab via WorktreeService", function()
   -- fixtures ------------------------------------------------------------------
 
   local queued_actions
@@ -106,7 +208,7 @@ describe("When opening a worktree tab via NavigationService", function()
   it("Queues session.select for the new window so the Rex client focuses it immediately", function()
     -- Arrange / Act
     local window_id =
-      NavigationService.open_worktree_tab({ session_id = "s-1" }, "feature/demo", "/tmp/wt/demo")
+      WorktreeService.open_tab({ session_id = "s-1" }, "feature/demo", "/tmp/wt/demo")
 
     -- Assert
     assert(window_id == "w-new")

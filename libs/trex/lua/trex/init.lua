@@ -3,7 +3,9 @@ local Path = require("trex.utils.path")
 local Git = require("trex.utils.git")
 local List = require("trex.utils.list")
 local WorktreeService = require("trex.services.worktree_service")
+local SessionService = require("trex.services.session_service")
 local NavigationService = require("trex.services.navigation_service")
+local Component = require("trex.ui.component")
 local Shortcuts = require("trex.ui.shortcuts")
 local Switchers = require("trex.ui.switchers")
 local NewTab = require("trex.ui.new_tab")
@@ -20,9 +22,11 @@ M.utils = {
 }
 M.services = {
   worktree = WorktreeService,
+  session = SessionService,
   navigation = NavigationService,
 }
 M.ui = {
+  component = Component,
   shortcuts = Shortcuts,
   switchers = Switchers,
   new_tab = NewTab,

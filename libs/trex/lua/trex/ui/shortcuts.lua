@@ -1,4 +1,5 @@
 local NavigationService = require("trex.services.navigation_service")
+local Component = require("trex.ui.component")
 
 local M = {}
 
@@ -75,34 +76,43 @@ function M.to_pick_items(entries)
   return items
 end
 
-function M.open(config, args)
-  local entries = M.build_entries(config)
-  local selected = type(args) == "table" and args.select or nil
+M.ShortcutsMenu = Component.define({
+  name = "ShortcutsMenu",
 
-  if not selected then
-    if type(rex) ~= "table" or type(rex.ui) ~= "table" or type(rex.ui.pick) ~= "function" then
-      return nil
-    end
-    selected = rex.ui.pick({
+  prepare = function(props)
+    return {
+      entries = M.build_entries(props.config or {}),
+      args = type(props.args) == "table" and props.args or {},
+    }
+  end,
+
+  bypass = function(props)
+    return props.args.select
+  end,
+
+  render = function(props)
+    return {
+      kind = "pick",
       title = "Shortcuts",
       placeholder = "Filter shortcuts",
-      items = M.to_pick_items(entries),
-    })
-  end
+      items = M.to_pick_items(props.entries),
+    }
+  end,
 
-  if not selected then
-    return nil
-  end
-
-  local selected_args = nil
-  for _, entry in ipairs(entries) do
-    if entry.id == selected then
-      selected_args = entry.args
-      break
+  on_select = function(selected, props)
+    local selected_args = nil
+    for _, entry in ipairs(props.entries) do
+      if entry.id == selected then
+        selected_args = entry.args
+        break
+      end
     end
-  end
+    return NavigationService.invoke_action(selected, selected_args)
+  end,
+})
 
-  return NavigationService.invoke_action(selected, selected_args)
+function M.open(config, args)
+  return M.ShortcutsMenu.run({ config = config, args = args })
 end
 
 return M
